@@ -23,22 +23,23 @@ This enhanced edition includes bug fixes, stability improvements, and Android 14
 
 *   **Android Version**: Android 5.0 (API 21) or higher.
 *   **RAM**: 2GB minimum recommended.
-*   **Architecture**: ARMv7a, ARM64-v8a, x86.
+*   **Architecture**: ARMv7a and ARM64-v8a.
 
 ## Build Instructions
 
 ### Prerequisites
-*   Android Studio (Arctic Fox or newer)
-*   JDK 17
-*   Android SDK 34+
-*   NDK (Version 29.0.13846066)
+*   Android IDE with JDK 21 (required by the bundled StateView library)
+*   Android SDK 35 and Build Tools 35.0.0
+*   NDK is not needed for normal builds; the ARM JNI libraries are included in the repository.
+
+For NanoIDE, select its Java 21 runtime before syncing/building. JDK 17 cannot compile the bundled StateView library.
 
 ### Building from Source
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-repo/NewBlackbox.git
-cd NewBlackbox
+git clone https://github.com/alisamadking241/NewBlackiBox.git
+cd NewBlackiBox
 
 # Build Debug APK
 ./gradlew assembleDebug
