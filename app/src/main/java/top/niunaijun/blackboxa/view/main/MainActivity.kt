@@ -1,8 +1,8 @@
 package top.niunaijun.blackboxa.view.main
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
@@ -15,9 +15,14 @@ import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.edit
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import com.afollestad.materialdialogs.MaterialDialog
 import com.afollestad.materialdialogs.input.input
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackboxa.R
 import top.niunaijun.blackboxa.app.AppManager
@@ -372,20 +377,54 @@ class MainActivity : LoadingActivity() {
     }
 
     private fun launchInstalledGame() {
-        try {
-            val launchIntent = packageManager.getLaunchIntentForPackage(GAME_PACKAGE)
-            if (launchIntent == null) {
-                Toast.makeText(this, R.string.game_not_installed, Toast.LENGTH_SHORT).show()
-                return
-            }
+        val button = viewBinding.startGameButton
+        button.isEnabled = false
+        val userId = currentUser
 
-            startActivity(launchIntent)
-        } catch (e: ActivityNotFoundException) {
-            Log.e(TAG, "Unable to launch installed game", e)
-            Toast.makeText(this, R.string.unable_to_open_game, Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error launching installed game", e)
-            Toast.makeText(this, R.string.unable_to_open_game, Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            try {
+                val errorMessage = withContext(Dispatchers.IO) {
+                    val blackBoxCore = BlackBoxCore.get()
+                    if (!blackBoxCore.isInstalled(GAME_PACKAGE, userId)) {
+                        try {
+                            packageManager.getApplicationInfo(GAME_PACKAGE, 0)
+                        } catch (_: PackageManager.NameNotFoundException) {
+                            return@withContext getString(R.string.game_not_installed)
+                        }
+
+                        val installResult =
+                            blackBoxCore.installPackageAsUser(GAME_PACKAGE, userId)
+                        if (!installResult.success) {
+                            return@withContext if (installResult.msg.isNullOrBlank()) {
+                                getString(R.string.install_fail_no_msg)
+                            } else {
+                                getString(R.string.install_fail, installResult.msg)
+                            }
+                        }
+                    }
+
+                    if (blackBoxCore.launchApk(GAME_PACKAGE, userId)) {
+                        null
+                    } else {
+                        getString(R.string.start_fail)
+                    }
+                }
+
+                errorMessage?.let {
+                    Toast.makeText(this@MainActivity, it, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Error installing or launching game in virtual engine", e)
+                Toast.makeText(
+                    this@MainActivity,
+                    R.string.unable_to_open_game,
+                    Toast.LENGTH_SHORT
+                ).show()
+            } finally {
+                button.isEnabled = true
+            }
         }
     }
 
