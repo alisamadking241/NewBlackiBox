@@ -42,13 +42,12 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android SDK and NDK packages
+      - name: Install Android SDK packages
         run: |
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "ndk;29.0.13846066"
+            "build-tools;35.0.0"
 
       - name: Build app and project libraries
         run: |
