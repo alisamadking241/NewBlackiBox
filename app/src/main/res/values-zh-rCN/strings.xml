@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Xam Engine</string>
+    <string name="start_game">开始</string>
+    <string name="game_not_installed">设备上未安装游戏</string>
+    <string name="unable_to_open_game">无法打开游戏</string>
     <string name="choose">手动选择</string>
     <string name="choose_app">选择应用</string>
     <string name="installed_app">已安装应用</string>

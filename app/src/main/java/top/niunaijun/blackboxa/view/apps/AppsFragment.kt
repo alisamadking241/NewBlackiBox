@@ -240,9 +240,6 @@ class AppsFragment : Fragment() {
                                 isScrolling = true
                                 popupMenu?.dismiss()
                             }
-                            
-                            
-                            isDownAndUp(point, e)
                         }
                     }
                 } catch (e: Exception) {
@@ -268,24 +265,6 @@ class AppsFragment : Fragment() {
         } catch (e: Exception) {
             Log.e(TAG, "Error in isMove: ${e.message}")
             false
-        }
-    }
-
-    private fun isDownAndUp(point: Point, e: MotionEvent) {
-        try {
-            val min = 10
-            val y = point.y
-            val yU = y - e.rawY
-
-            if (abs(yU) > min) {
-                try {
-                    (requireActivity() as? MainActivity)?.showFloatButton(yU < 0)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error showing/hiding float button: ${e.message}")
-                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error in isDownAndUp: ${e.message}")
         }
     }
 

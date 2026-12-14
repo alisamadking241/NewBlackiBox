@@ -1,5 +1,6 @@
 package top.niunaijun.blackboxa.view.main
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -8,6 +9,10 @@ import android.os.Bundle
 import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.edit
 import androidx.viewpager2.widget.ViewPager2
@@ -15,15 +20,12 @@ import com.afollestad.materialdialogs.MaterialDialog
 import com.afollestad.materialdialogs.input.input
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackboxa.R
-import top.niunaijun.blackboxa.app.App
 import top.niunaijun.blackboxa.app.AppManager
 import top.niunaijun.blackboxa.databinding.ActivityMainBinding
-import top.niunaijun.blackboxa.util.Resolution
 import top.niunaijun.blackboxa.util.inflate
 import top.niunaijun.blackboxa.view.apps.AppsFragment
 import top.niunaijun.blackboxa.view.base.LoadingActivity
 import top.niunaijun.blackboxa.view.fake.FakeManagerActivity
-import top.niunaijun.blackboxa.view.list.ListActivity
 import top.niunaijun.blackboxa.view.setting.SettingActivity
 
 class MainActivity : LoadingActivity() {
@@ -38,6 +40,7 @@ class MainActivity : LoadingActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        private const val GAME_PACKAGE = "com.miniclip.carrom"
         private const val STORAGE_PERMISSION_REQUEST_CODE = 1001
         private const val VPN_PERMISSION_REQUEST_CODE = 1002
 
@@ -60,7 +63,7 @@ class MainActivity : LoadingActivity() {
             setContentView(viewBinding.root)
             initToolbar(viewBinding.toolbarLayout.toolbar, R.string.app_name)
             initViewPager()
-            initFab()
+            initStartButton()
             initToolbarSubTitle()
 
             
@@ -298,7 +301,6 @@ class MainActivity : LoadingActivity() {
                                 super.onPageSelected(position)
                                 currentUser = fragmentList[position].userID
                                 updateUserRemark(currentUser)
-                                showFloatButton(true)
                             } catch (e: Exception) {
                                 Log.e(TAG, "Error in onPageSelected: ${e.message}")
                             }
@@ -310,34 +312,80 @@ class MainActivity : LoadingActivity() {
         }
     }
 
-    private fun initFab() {
+    private fun initStartButton() {
         try {
-            viewBinding.fab.setOnClickListener {
-                try {
-                    val userId = viewBinding.viewPager.currentItem
-                    val intent = Intent(this, ListActivity::class.java)
-                    intent.putExtra("userID", userId)
-                    apkPathResult.launch(intent)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error launching ListActivity: ${e.message}")
+            val button = viewBinding.startGameButton
+            button.setOnClickListener { launchInstalledGame() }
+
+            val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+            var downX = 0f
+            var downY = 0f
+            var startTranslationX = 0f
+            var startTranslationY = 0f
+            var dragging = false
+
+            button.setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.rawX
+                        downY = event.rawY
+                        startTranslationX = view.translationX
+                        startTranslationY = view.translationY
+                        dragging = false
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val deltaX = event.rawX - downX
+                        val deltaY = event.rawY - downY
+                        if (!dragging &&
+                            (kotlin.math.abs(deltaX) > touchSlop ||
+                                kotlin.math.abs(deltaY) > touchSlop)
+                        ) {
+                            dragging = true
+                        }
+                        if (dragging) {
+                            val parent = view.parent as ViewGroup
+                            view.translationX =
+                                (startTranslationX + deltaX).coerceIn(
+                                    -view.left.toFloat(),
+                                    (parent.width - view.right).toFloat()
+                                )
+                            view.translationY =
+                                (startTranslationY + deltaY).coerceIn(
+                                    -view.top.toFloat(),
+                                    (parent.height - view.bottom).toFloat()
+                                )
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!dragging) view.performClick()
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> true
+                    else -> false
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error in initFab: ${e.message}")
+            Log.e(TAG, "Error in initStartButton: ${e.message}")
         }
     }
 
-    fun showFloatButton(show: Boolean) {
+    private fun launchInstalledGame() {
         try {
-            val tranY: Float = Resolution.convertDpToPixel(120F, App.getContext())
-            val time = 200L
-            if (show) {
-                viewBinding.fab.animate().translationY(0f).alpha(1f).setDuration(time).start()
-            } else {
-                viewBinding.fab.animate().translationY(tranY).alpha(0f).setDuration(time).start()
+            val launchIntent = packageManager.getLaunchIntentForPackage(GAME_PACKAGE)
+            if (launchIntent == null) {
+                Toast.makeText(this, R.string.game_not_installed, Toast.LENGTH_SHORT).show()
+                return
             }
+
+            startActivity(launchIntent)
+        } catch (e: ActivityNotFoundException) {
+            Log.e(TAG, "Unable to launch installed game", e)
+            Toast.makeText(this, R.string.unable_to_open_game, Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            Log.e(TAG, "Error in showFloatButton: ${e.message}")
+            Log.e(TAG, "Error launching installed game", e)
+            Toast.makeText(this, R.string.unable_to_open_game, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -371,23 +419,6 @@ class MainActivity : LoadingActivity() {
             viewBinding.toolbarLayout.toolbar.subtitle = "User $userId"
         }
     }
-
-    private val apkPathResult =
-            registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-                try {
-                    if (it.resultCode == RESULT_OK) {
-                        it.data?.let { data ->
-                            val userId = data.getIntExtra("userID", 0)
-                            val source = data.getStringExtra("source")
-                            if (source != null) {
-                                fragmentList[userId].installApk(source)
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Error handling APK path result: ${e.message}")
-                }
-            }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
         try {
