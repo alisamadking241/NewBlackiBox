@@ -114,9 +114,9 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         loadAuthenticatorCache(null);
     }
 
-    @Override
+        @Override
     public void onPackageInstalled(String packageName, int userId) {
-        loadAuthenticatorCache(packageName);
+        loadAuthenticatorCache(null);
     }
 
     private void loadAccounts() {
@@ -1373,8 +1373,10 @@ public class BAccountManagerService extends IBAccountManagerService.Stub impleme
         }
     }
 
-    public void loadAuthenticatorCache(String packageName) {
-        mAuthenticatorCache.authenticators.clear();
+        public void loadAuthenticatorCache(String packageName) {
+        if (packageName == null) {
+            mAuthenticatorCache.authenticators.clear();
+        }
         Intent intent = new Intent(AccountManager.ACTION_AUTHENTICATOR_INTENT);
         if (packageName != null) {
             intent.setPackage(packageName);
